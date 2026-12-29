@@ -366,6 +366,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       font-size: 12px;
       font-weight: 600;
       color: var(--muted);
@@ -770,6 +771,27 @@
       background: var(--sakura-soft);
       border-color: var(--sakura-border);
       color: var(--sakura-ink);
+    }
+    .price-pill.paid {
+      background: var(--mint-soft);
+      border-color: var(--mint-border);
+      color: var(--mint-ink);
+    }
+    .paid-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--mint-soft);
+      border: 1px solid var(--mint-border);
+      color: var(--mint-ink);
+      margin-left: 6px;
+      vertical-align: middle;
     }
 
     .act-note {
@@ -1756,6 +1778,13 @@
       if (n === 0) return "FREE";
       return (n > 0 ? "+" : "−") + "₱" + Math.abs(Math.round(n)).toLocaleString("en-US");
     }
+    function isPaidItem(it) {
+      if (!it || !(Number(it.php) > 0)) return false;
+      const slot = String(it.slot || "");
+      const title = String(it.title || "");
+      if (/\bPAID\b/.test(slot)) return true;
+      return /\bpaid\b/i.test(title) && !/\bunpaid\b/i.test(title);
+    }
 
     function applyTheme(t) {
       // Light purple pastel is the primary theme requested by the user
@@ -2120,6 +2149,8 @@
       const byDay = {};
       let total = 0;
       let checkedCount = 0;
+      let paidTotal = 0;
+      let paidCount = 0;
 
       state.data.items.forEach(it => {
         if (!byDay[it.day]) byDay[it.day] = { sum: 0, checked: 0, total: 0 };
@@ -2127,6 +2158,10 @@
         if (it.checked) {
           total += it.php;
           checkedCount += 1;
+          if (isPaidItem(it)) {
+            paidTotal += it.php;
+            paidCount += 1;
+          }
           byDay[it.day].sum += it.php;
           byDay[it.day].checked += 1;
           if (Object.prototype.hasOwnProperty.call(byCat, it.category)) {
@@ -2136,8 +2171,23 @@
       });
 
       const diff = total - cap;
+      const remaining = total - paidTotal;
       const doneBookings = state.data.checklist.filter(c => c.done).length;
-      return { cap, total, couple: total * 2, diff, checkedCount, byCat, byDay, doneBookings };
+      return {
+        cap,
+        total,
+        couple: total * 2,
+        diff,
+        checkedCount,
+        paidTotal,
+        paidCouple: paidTotal * 2,
+        paidCount,
+        remaining,
+        remainingCouple: remaining * 2,
+        byCat,
+        byDay,
+        doneBookings,
+      };
     }
 
     function renderHeader() {
@@ -2173,7 +2223,9 @@
         : "linear-gradient(90deg, var(--taro-fill), var(--sakura-dot))";
       document.getElementById("capMarker").style.left = capPct + "%";
 
-      document.getElementById("checkedSummary").textContent = t.checkedCount + " picked · " + php(t.cap) + " cap";
+      document.getElementById("checkedSummary").textContent = t.paidCount > 0
+        ? `Paid ${php(t.paidTotal)} (${t.paidCount}) · Left ${php(t.remaining)}`
+        : `${t.checkedCount} picked · ${php(t.cap)} cap`;
       const scenCount = state.data.items.filter(it => it.day === "Upgrade / Swap").length;
       document.getElementById("cntScen").textContent = scenCount;
       document.getElementById("cntBook").textContent = t.doneBookings + "/" + state.data.checklist.length;
@@ -2466,7 +2518,8 @@
     function renderActivityRow(it, mode) {
       const isSaver = it.php < 0;
       const isAddon = it.category === "Upgrade" && it.php > 0;
-      const priceClass = it.php === 0 ? "free" : isSaver ? "save" : isAddon ? "addon" : "";
+      const isPaid = isPaidItem(it);
+      const priceClass = it.php === 0 ? "free" : isSaver ? "save" : isPaid ? "paid" : isAddon ? "addon" : "";
       const priceText = mode === "scenario" ? signedPhp(it.php) : (it.php === 0 ? "FREE" : php(it.php));
 
       const toDiscover = (rawUrl, fallbackText) => {
@@ -2499,7 +2552,7 @@
           <div class="act-main">
             <div class="act-top">
               <div style="min-width:0;flex:1">
-                <div class="act-slot">${esc(it.slot)}</div>
+                <div class="act-slot">${esc(it.slot)}${isPaid ? `<span class="paid-tag">✓ Paid</span>` : ""}</div>
                 <div class="act-title">${esc(it.title)}</div>
               </div>
               <span class="price-pill ${priceClass} tabular">${priceText}</span>
@@ -2516,7 +2569,8 @@
       const totals = computeTotals();
       const filters = [
         { id: "all", label: "All" },
-        { id: "paid", label: "Paid" },
+        { id: "paid", label: totals.paidCount > 0 ? `Paid (${totals.paidCount})` : "Paid" },
+        { id: "unpaid", label: "Unpaid" },
         { id: "holiday", label: "Holiday" },
         { id: "picked", label: "Picked" },
       ];
@@ -2529,7 +2583,8 @@
 
       let cardsHtml = allDays.map(dm => {
         let rows = state.data.items.filter(it => it.day === dm.day);
-        if (state.routeFilter === "paid") rows = rows.filter(it => it.php !== 0);
+        if (state.routeFilter === "paid") rows = rows.filter(it => isPaidItem(it));
+        if (state.routeFilter === "unpaid") rows = rows.filter(it => it.php !== 0 && !isPaidItem(it));
         if (state.routeFilter === "picked") rows = rows.filter(it => it.checked);
         if (state.routeFilter === "holiday") {
           const isHol = ["Day 4", "Day 5", "Day 6", "Day 7"].some(p => dm.day.startsWith(p));
@@ -2539,7 +2594,13 @@
 
         const b = dayShortBadge(dm.day);
         const dayInfo = totals.byDay[dm.day] || { sum: 0, checked: 0, total: rows.length };
-        const isOpen = Boolean(state.openDays[dm.day]);
+        const isOpen = state.routeFilter === "paid" ? true : Boolean(state.openDays[dm.day]);
+        const shownSum = state.routeFilter === "paid"
+          ? rows.reduce((s, x) => s + (x.checked ? x.php : 0), 0)
+          : dayInfo.sum;
+        const shownMeta = state.routeFilter === "paid"
+          ? `${rows.length} paid`
+          : `${dayInfo.checked}/${dayInfo.total}`;
         const thsrOn = dm.day.startsWith("Day 4") && state.data.items.some(x => x.day === "Upgrade / Swap" && x.title.includes("THSR") && x.checked);
 
         return `
@@ -2555,8 +2616,8 @@
                 <div class="day-sub">${esc(dm.highlight)}</div>
               </div>
               <div class="day-right">
-                <span class="day-price tabular">${dayInfo.sum === 0 ? "FREE" : php(dayInfo.sum)}</span>
-                <span class="day-meta-row tabular">${dayInfo.checked}/${dayInfo.total} ${ICONS.chevron}</span>
+                <span class="day-price tabular">${shownSum === 0 ? "FREE" : php(shownSum)}</span>
+                <span class="day-meta-row tabular">${shownMeta} ${ICONS.chevron}</span>
               </div>
             </button>
             <div class="day-body">
@@ -2577,6 +2638,13 @@
         </div>
       ` : "";
 
+      const paidBanner = state.routeFilter === "paid" ? `
+        <div class="helper-banner ok" style="margin-bottom:12px">
+          <div class="helper-title">Currently Paid: ${totals.paidCount} item${totals.paidCount === 1 ? "" : "s"} · ${php(totals.paidTotal)} / pax (${php(totals.paidCouple)} couple)</div>
+          <div class="helper-sub">Remaining to pay: <strong>${php(totals.remaining)} / pax</strong> (${php(totals.remainingCouple)} couple) across unpaid stays, food, transit &amp; activities.</div>
+        </div>
+      ` : "";
+
       const el = document.getElementById("view-route");
       el.innerHTML = `
         ${renderElevationSvg()}
@@ -2587,6 +2655,7 @@
           <button type="button" class="text-link-btn" id="expandAllBtn">${Object.values(state.openDays).filter(Boolean).length >= 8 ? "Collapse all" : "Expand all"}</button>
         </div>
         ${conflictDay6 ? day6WarnBanner : ""}
+        ${paidBanner}
         ${cardsHtml || `<div class="card" style="padding:22px;text-align:center;color:var(--muted);font-weight:700">No activities match this filter.</div>`}
         ${addonsCallout}
       `;
@@ -2754,6 +2823,20 @@
             <div class="stat-foot">Saves <strong>${php(saved)}+ / pax</strong> (${php(saved * 2)}+ couple)</div>
           </div>
         </div>
+        ${t.paidCount > 0 ? `
+        <div class="vs-grid">
+          <div class="card stat-card">
+            <div class="stat-label" style="color:var(--mint-ink)">Already Paid (${t.paidCount} ${t.paidCount === 1 ? "stay/item" : "stays/items"})</div>
+            <div class="stat-num tabular" style="color:var(--mint-ink)">${php(t.paidTotal)}</div>
+            <div class="stat-foot">${php(t.paidCouple)} couple settled</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Remaining to Pay</div>
+            <div class="stat-num tabular" style="color:var(--taro-ink)">${php(t.remaining)}</div>
+            <div class="stat-foot">${php(t.remainingCouple)} couple still unpaid</div>
+          </div>
+        </div>
+        ` : ""}
 
         <div class="card" style="padding:15px">
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
@@ -2815,9 +2898,29 @@
       const total = state.data.checklist.length;
       const done = state.data.checklist.filter(c => c.done).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
+      const paidItems = state.data.items.filter(it => it.checked && isPaidItem(it));
+      const totals = computeTotals();
+      const paidCard = paidItems.length > 0 ? `
+        <div class="card" style="padding:15px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px">
+            <h2 class="display" style="font-size:17px;margin:0;color:var(--mint-ink)">Currently Paid (${paidItems.length})</h2>
+            <span class="tabular" style="font-weight:800;color:var(--mint-ink)">${php(totals.paidTotal)} / pax</span>
+          </div>
+          <div style="display:grid;gap:8px">
+            ${paidItems.map(it => `
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13.5px">
+                <span style="font-weight:700;color:var(--ink);min-width:0;flex:1">${esc(it.title)}</span>
+                <span class="tabular" style="font-weight:800;color:var(--mint-ink);white-space:nowrap;text-align:right">${php(it.php)}<br/><span style="font-size:11.5px;font-weight:700;color:var(--muted)">${php(it.php * 2)} couple</span></span>
+              </div>
+            `).join("")}
+          </div>
+          <div style="font-size:12.5px;font-weight:600;color:var(--muted);margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)">Only these ${paidItems.length} item${paidItems.length === 1 ? " is" : "s are"} paid so far · Remaining unpaid: <strong style="color:var(--taro-ink)">${php(totals.remaining)}/pax</strong> (${php(totals.remainingCouple)} couple).</div>
+        </div>
+      ` : "";
 
       const el = document.getElementById("view-bookings");
       el.innerHTML = `
+        ${paidCard}
         <div class="card" style="padding:15px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px">
             <h2 class="display" style="font-size:17.5px;margin:0">Advance Booking Checklist</h2>
