@@ -1733,7 +1733,7 @@
       { key: "Day 3 (Fri, Apr 2)", code: "D3", place: "Alishan", elev: "2,216m", x: 214, y: 30, color: "var(--sakura-dot)" },
       { key: "Day 4 (Sat, Apr 3)", code: "D4", place: "Sunrise→TPE", elev: "2,451m", x: 310, y: 24, color: "var(--sakura-dot)" },
       { key: "Day 5 (Sun, Apr 4)", code: "D5", place: "Yangming.", elev: "790m", x: 404, y: 74, color: "var(--taro-fill)" },
-      { key: "Day 6 (Mon, Apr 5)", code: "D6", place: "Beitou", elev: "120m", x: 488, y: 100, color: "var(--taro-fill)" },
+      { key: "Day 6 (Mon, Apr 5)", code: "D6", place: "Wulai/Maok.", elev: "300m", x: 488, y: 92, color: "var(--taro-fill)" },
       { key: "Day 7 (Tue, Apr 6)", code: "D7", place: "Jiufen", elev: "300m", x: 568, y: 92, color: "var(--lantern-dot)" },
       { key: "Day 8 (Wed, Apr 7)", code: "D8", place: "Yilan", elev: "45m", x: 648, y: 104, color: "var(--mint-dot)" },
       { key: "Day 9 (Thu, Apr 8)", code: "D9", place: "Fly out", elev: "TPE", x: 724, y: 106, color: "var(--subtle)" },
@@ -2456,7 +2456,7 @@
       if (day.startsWith("Day 3 ")) return { code: "D3 · APR 2", cls: "alishan", alert: "Book Bus 6739 Ahead" };
       if (day.startsWith("Day 4 ")) return { code: "D4 · APR 3", cls: "alishan", alert: "Qingming Holiday" };
       if (day.startsWith("Day 5 ")) return { code: "D5 · APR 4", cls: "", alert: "Peak Calla Lilies" };
-      if (day.startsWith("Day 6 ")) return { code: "D6 · APR 5", cls: "sml", alert: "Maokong OPEN Today" };
+      if (day.startsWith("Day 6 ")) return { code: "D6 · APR 5", cls: "sml", alert: "Pick Wulai OR Zoo+Maokong" };
       if (day.startsWith("Day 7 ")) return { code: "D7 · APR 6", cls: "", alert: "Sky Lanterns & Tea" };
       if (day.startsWith("Day 8 ")) return { code: "D8 · APR 7", cls: "sml", alert: "Wed · Zero Hwy 5 Jam" };
       if (day.startsWith("Day 9 ")) return { code: "D9 · APR 8", cls: "base", alert: "Pineapple Cakes & Fly" };
@@ -2522,6 +2522,10 @@
       ];
       const allDays = state.data.dayMeta.filter(d => d.day !== "Upgrade / Swap");
       const activeAddons = state.data.items.filter(it => it.day === "Upgrade / Swap" && it.checked);
+      const d6ChoiceA = state.data.items.find(it => /^CHOICE A:/i.test(it.title));
+      const d6ChoiceB = state.data.items.find(it => /^CHOICE B:/i.test(it.title));
+      const conflictDay6 = Boolean(d6ChoiceA && d6ChoiceB && d6ChoiceA.checked && d6ChoiceB.checked);
+      const day6WarnBanner = `<div class="warn-banner">Heads up: both Day 6 choices (Choice A: Wulai &amp; Choice B: Zoo + Maokong) are checked ON. Pick just one so you don't double-count!</div>`;
 
       let cardsHtml = allDays.map(dm => {
         let rows = state.data.items.filter(it => it.day === dm.day);
@@ -2556,6 +2560,7 @@
               </div>
             </button>
             <div class="day-body">
+              ${dm.day.startsWith("Day 6") && conflictDay6 ? day6WarnBanner : ""}
               ${rows.map(it => renderActivityRow(it, "route")).join("")}
             </div>
           </article>
@@ -2581,6 +2586,7 @@
           </div>
           <button type="button" class="text-link-btn" id="expandAllBtn">${Object.values(state.openDays).filter(Boolean).length >= 8 ? "Collapse all" : "Expand all"}</button>
         </div>
+        ${conflictDay6 ? day6WarnBanner : ""}
         ${cardsHtml || `<div class="card" style="padding:22px;text-align:center;color:var(--muted);font-weight:700">No activities match this filter.</div>`}
         ${addonsCallout}
       `;
@@ -2596,6 +2602,9 @@
       const smlMid = pool.find(it => it.title.includes("Mid-Tier"));
       const smlLake = pool.find(it => it.title.includes("Lakeview"));
       const conflictSml = smlMid && smlLake && smlMid.checked && smlLake.checked;
+      const d6ChoiceA = state.data.items.find(it => /^CHOICE A:/i.test(it.title));
+      const d6ChoiceB = state.data.items.find(it => /^CHOICE B:/i.test(it.title));
+      const conflictDay6 = Boolean(d6ChoiceA && d6ChoiceB && d6ChoiceA.checked && d6ChoiceB.checked);
 
       const helper = t.diff > 0 ? `
         <div class="helper-banner over">
@@ -2610,37 +2619,38 @@
       `;
 
       const thsrUpgrade = pool.find(it => it.title.includes("THSR"));
+      const isBaseRoute = it => it.day !== "Upgrade / Swap" && !/^CHOICE B:/i.test(it.title);
       const presetSum = fn => state.data.items.reduce((s, it) => s + (fn(it) ? it.php : 0), 0);
       const presetDefs = [
         {
           id: "default",
           name: "Photo Pkg Default",
           note: "TRA EMU3000",
-          fn: it => it.day !== "Upgrade / Swap",
+          fn: it => isBaseRoute(it),
         },
         {
           id: "hsr",
           name: "Day 4 + THSR",
           note: `${thsrUpgrade ? signedPhp(thsrUpgrade.php) : "+THSR"} bullet`,
-          fn: it => it.day !== "Upgrade / Swap" || it.title.includes("THSR"),
+          fn: it => isBaseRoute(it) || it.title.includes("THSR"),
         },
         {
           id: "lean",
           name: "Lean In-Park",
           note: "Self-walk",
-          fn: it => it.day !== "Upgrade / Swap" || it.title.includes("Skip Guided") || it.title.includes("Walk Zhaoping"),
+          fn: it => isBaseRoute(it) || it.title.includes("Skip Guided") || it.title.includes("Walk Zhaoping"),
         },
         {
           id: "under",
           name: "Comfortably < ₱25k",
           note: "Stay outside",
-          fn: it => it.day !== "Upgrade / Swap" || it.title.includes("Stay Outside"),
+          fn: it => isBaseRoute(it) || it.title.includes("Stay Outside"),
         },
         {
           id: "max",
           name: "Treat Yourself",
           note: "Top add-ons",
-          fn: it => it.day !== "Upgrade / Swap" || /THSR|Maokong Gondola Round|Shen'ao|Jiaoxi Private|Yin Yang|Elephant/.test(it.title),
+          fn: it => isBaseRoute(it) || /THSR|Wulai River-View|Shen'ao|Jiaoxi Private|Yin Yang|Elephant/.test(it.title),
         },
       ];
       const presets = presetDefs.map(p => ({
@@ -2652,6 +2662,7 @@
       el.innerHTML = `
         ${helper}
         ${conflictSml ? `<div class="warn-banner">Heads up: both Sun Moon Lake hotel upgrades (+₱500 &amp; +₱1,250) are switched ON. Pick just one room tier!</div>` : ""}
+        ${conflictDay6 ? `<div class="warn-banner">Heads up: both Day 6 choices (Choice A: Wulai &amp; Choice B: Zoo + Maokong) are checked ON. Pick just one so you don't double-count!</div>` : ""}
 
         <div class="preset-scroll" aria-label="Quick presets">
           ${presets.map(p => `
@@ -2839,9 +2850,9 @@
           <h2 class="display" style="font-size:16.5px;margin:0 0 8px">Early April 2027 Watchlist</h2>
           <div style="display:grid;gap:8px;font-size:13.5px;font-weight:500;color:var(--muted)">
             <div><strong style="color:var(--taro-ink)">Apr 3–6, 2027:</strong> Children's Day + Qingming 4-day holiday — expect heavier crowds &amp; reserve Alishan / Taipei hotels early.</div>
-            <div><strong style="color:var(--mint-ink)">Mon, Apr 5:</strong> Maokong Gondola is <strong>OPEN</strong> because it is a national holiday!</div>
+            <div><strong style="color:var(--mint-ink)">Mon, Apr 5 (Day 6):</strong> Pick <strong>Choice A (Wulai)</strong> OR <strong>Choice B (Taipei Zoo + Maokong)</strong> — Maokong Gondola is <strong>OPEN</strong> for the holiday!</div>
             <div><strong style="color:var(--taro-ink)">Wed, Apr 7:</strong> Sun Moon Lake Ropeway 1st-Wednesday maintenance — your Thu Apr 1 ride is clear.</div>
-            <div><strong style="color:var(--sakura-ink)">Beitou Hot Spring Museum:</strong> Closed Nov 2026 – Oct 2027 for restoration (Thermal Valley &amp; Fuxing Footbath stay open).</div>
+            <div><strong style="color:var(--sakura-ink)">Apr 5 Holiday Tip:</strong> Pre-book Wulai Log Cart or Zoo + Maokong 1-Day Pass QR tickets online to skip Qingming holiday queues.</div>
           </div>
         </div>
       `;
