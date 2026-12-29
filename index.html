@@ -2469,11 +2469,24 @@
       const priceClass = it.php === 0 ? "free" : isSaver ? "save" : isAddon ? "addon" : "";
       const priceText = mode === "scenario" ? signedPhp(it.php) : (it.php === 0 ? "FREE" : php(it.php));
 
+      const toDiscover = (rawUrl, fallbackText) => {
+        const s = String(rawUrl || "").trim();
+        if (/^https?:\/\/(?:www\.)?tiktok\.com\/discover\/[a-z0-9-]+/i.test(s)) {
+          return s.replace(/^https?:\/\/(?:www\.)?tiktok\.com/i, "https://www.tiktok.com");
+        }
+        const m = s.match(/tiktok\.com\/search\?(?:[^#]*&)?q=([^&#]+)/i);
+        const q = m && m[1] ? decodeURIComponent(m[1].replace(/\+/g, " ")) : (s.startsWith("http") ? "" : (fallbackText || ""));
+        if (q) {
+          const slug = q.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+          if (slug) return "https://www.tiktok.com/discover/" + slug;
+        }
+        return s;
+      };
       const links = [];
-      if (it.mapsUrl) links.push(`<a class="ext-pill maps" href="${esc(it.mapsUrl)}" target="_blank" rel="noopener">${ICONS.pin} Maps</a>`);
-      if (it.tiktokUrl) links.push(`<a class="ext-pill tiktok" href="${esc(it.tiktokUrl)}" target="_blank" rel="noopener">${ICONS.video} TikTok</a>`);
+      if (it.mapsUrl) links.push(`<a class="ext-pill maps" href="${esc(it.mapsUrl)}" target="_top" rel="noopener">${ICONS.pin} Maps</a>`);
+      if (it.tiktokUrl) links.push(`<a class="ext-pill tiktok" href="${esc(toDiscover(it.tiktokUrl, it.title + " Taiwan"))}" target="_top" rel="noopener">${ICONS.video} TikTok</a>`);
       (it.subLinks || []).slice(0, 3).forEach(sl => {
-        links.push(`<a class="ext-pill sub" href="${esc(sl.url)}" target="_blank" rel="noopener">${ICONS.arrow} ${esc(sl.label)}</a>`);
+        links.push(`<a class="ext-pill sub" href="${esc(toDiscover(sl.url, sl.label + " Taiwan"))}" target="_top" rel="noopener">${ICONS.arrow} ${esc(sl.label)}</a>`);
       });
 
       const control = mode === "scenario"
