@@ -1,0 +1,31 @@
+{
+  "name": "Taiwan Trip · 9D8N Planner",
+  "short_name": "Taiwan Trip",
+  "description": "Pastel Taiwan 9D8N itinerary & live PHP budget planner synced with Google Sheets.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf6ff",
+  "theme_color": "#efe5ff",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
