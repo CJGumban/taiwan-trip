@@ -2523,7 +2523,7 @@
         const b = dayShortBadge(dm.day);
         const dayInfo = totals.byDay[dm.day] || { sum: 0, checked: 0, total: rows.length };
         const isOpen = Boolean(state.openDays[dm.day]);
-        const thsrOn = dm.day.startsWith("Day 4") && state.data.items.some(x => x.title.includes("THSR") && x.checked);
+        const thsrOn = dm.day.startsWith("Day 4") && state.data.items.some(x => x.day === "Upgrade / Swap" && x.title.includes("THSR") && x.checked);
 
         return `
           <article class="card day-card ${isOpen ? "open" : ""}" id="day-${esc(dm.day.replace(/[^a-z0-9]+/gi, "-"))}">
@@ -2532,7 +2532,7 @@
                 <div class="day-kicker">
                   <span class="day-badge ${b.cls}">${b.cls === "alishan" ? ICONS.sakura : ""} ${esc(b.code)}</span>
                   ${b.alert ? `<span class="day-alert">${esc(b.alert)}</span>` : ""}
-                  ${thsrOn ? `<span class="day-badge sml">+THSR BOGO</span>` : ""}
+                  ${thsrOn ? `<span class="day-badge sml">+THSR</span>` : ""}
                 </div>
                 <h2 class="day-title">${esc(dm.day === "Base" ? "Fixed Base · 8 Nights & Meals" : dm.base)}</h2>
                 <div class="day-sub">${esc(dm.highlight)}</div>
@@ -2596,38 +2596,44 @@
         </div>
       `;
 
-      const presets = [
+      const thsrUpgrade = pool.find(it => it.title.includes("THSR"));
+      const presetSum = fn => state.data.items.reduce((s, it) => s + (fn(it) ? it.php : 0), 0);
+      const presetDefs = [
         {
           id: "default",
           name: "Photo Pkg Default",
-          desc: "₱26,126/pp (VIP Coach)",
+          note: "VIP Coach",
           fn: it => it.day !== "Upgrade / Swap",
         },
         {
           id: "hsr",
-          name: "Best + THSR BOGO",
-          desc: "₱26,214/pp (+₱88 bullet)",
+          name: "Day 4 + THSR",
+          note: `${thsrUpgrade ? signedPhp(thsrUpgrade.php) : "+THSR"} bullet`,
           fn: it => it.day !== "Upgrade / Swap" || it.title.includes("THSR"),
         },
         {
           id: "lean",
           name: "Lean In-Park",
-          desc: "₱25,053/pp (Self-walk)",
+          note: "Self-walk",
           fn: it => it.day !== "Upgrade / Swap" || it.title.includes("Skip Guided") || it.title.includes("Walk Zhaoping"),
         },
         {
           id: "under",
           name: "Comfortably < ₱25k",
-          desc: "₱24,176/pp (Stay outside)",
+          note: "Stay outside",
           fn: it => it.day !== "Upgrade / Swap" || it.title.includes("Stay Outside"),
         },
         {
           id: "max",
           name: "Treat Yourself",
-          desc: "₱27,950/pp (Top add-ons)",
+          note: "Top add-ons",
           fn: it => it.day !== "Upgrade / Swap" || /THSR|Maokong Gondola Round|Shen'ao|Jiaoxi Private|Yin Yang|Elephant/.test(it.title),
         },
       ];
+      const presets = presetDefs.map(p => ({
+        ...p,
+        desc: `${php(presetSum(p.fn))}/pp (${p.note})`,
+      }));
 
       const el = document.getElementById("view-scenarios");
       el.innerHTML = `
@@ -2674,7 +2680,7 @@
       const t = computeTotals();
       const solo = state.data.meta.soloPhotoTotal || 11620;
       const alishanLegBase = state.data.comparison.reduce((s, r) => s + r.php, 0);
-      const thsrItem = state.data.items.find(it => it.title.includes("THSR"));
+      const thsrItem = state.data.items.find(it => it.day === "Upgrade / Swap" && it.title.includes("THSR"));
       const skipStar = state.data.items.find(it => it.title.includes("Skip Guided"));
       const walkTrail = state.data.items.find(it => it.title.includes("Walk Zhaoping"));
       const stayOut = state.data.items.find(it => it.title.includes("Stay Outside"));
